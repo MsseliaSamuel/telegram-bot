@@ -110,3 +110,26 @@ test("isProcessAlive reports the current pid", () => {
   assert.equal(isProcessAlive(-1), false);
   assert.equal(isProcessAlive(0), false);
 });
+
+test("acquireInstanceLock reports EACCES/EROFS with path and fix", async () => {
+  if (process.getuid && process.getuid() === 0) {
+    // Root can bypass directory permission checks; skip this environment-specific case.
+    return;
+  }
+  const dir = await mkdtemp(path.join(tmpdir(), "mimir-lock-ro-"));
+  const { chmod } = await import("node:fs/promises");
+  await chmod(dir, 0o555);
+  const lockFile = path.join(dir, "nested", "poller.lock");
+
+  await assert.rejects(
+    () => acquireInstanceLock(lockFile, { pid: process.pid, hostname: "ro" }),
+    (err) => {
+      assert.ok(err instanceof InstanceLockError);
+      assert.match(err.message, /Cannot create instance lock at/);
+      assert.match(err.message, new RegExp(lockFile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      assert.match(err.message, /INSTANCE_LOCK_FILE/);
+      assert.match(err.message, /EACCES|EROFS/);
+      return true;
+    },
+  );
+});

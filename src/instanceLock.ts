@@ -46,6 +46,20 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+function isUnwritableLockFsError(err: unknown): err is NodeJS.ErrnoException {
+  const code = (err as NodeJS.ErrnoException).code;
+  return code === "EACCES" || code === "EROFS";
+}
+
+function unwritableLockMessage(lockFile: string, err: NodeJS.ErrnoException): string {
+  const detail = err.code ? `${err.code}: ${errorMessage(err)}` : errorMessage(err);
+  return (
+    `Cannot create instance lock at ${lockFile} (${detail}). ` +
+    `Make the lock directory writable, or set INSTANCE_LOCK_FILE to a writable path ` +
+    `(for example on the same persistent volume as CURSOR_FILE).`
+  );
+}
+
 /** True when `pid` exists (or is unsignalable — treat as alive). */
 export function isProcessAlive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;
@@ -99,7 +113,14 @@ export async function acquireInstanceLock(
   const now = opts.now ?? Date.now;
   const staleMs = opts.staleMs ?? 24 * 60 * 60 * 1000;
 
-  await mkdir(path.dirname(lockFile), { recursive: true });
+  try {
+    await mkdir(path.dirname(lockFile), { recursive: true });
+  } catch (err) {
+    if (isUnwritableLockFsError(err)) {
+      throw new InstanceLockError(unwritableLockMessage(lockFile, err));
+    }
+    throw err;
+  }
 
   const payload: LockPayload = {
     version: 1,
@@ -118,6 +139,9 @@ export async function acquireInstanceLock(
       }
       return true;
     } catch (err) {
+      if (isUnwritableLockFsError(err)) {
+        throw new InstanceLockError(unwritableLockMessage(lockFile, err));
+      }
       const code = (err as NodeJS.ErrnoException).code;
       if (code === "EEXIST") return false;
       throw err;

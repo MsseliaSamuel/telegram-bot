@@ -751,6 +751,10 @@ bot token or any secret.
   error, so two notifiers cannot race the cursor or double-post events.
 - If the previous process died without releasing the lock, the next start
   detects the dead pid, removes the stale file, and continues.
+- If lock creation fails with `EACCES`/`EROFS`, startup raises an
+  `InstanceLockError` naming the configured lock path and the fix (make the
+  directory writable or point `INSTANCE_LOCK_FILE` at a writable path).
+  `npm run doctor` checks the same directory (`instance-lock-directory`).
 - Point `INSTANCE_LOCK_FILE` at the same persistent volume as `CURSOR_FILE` so
   the lock survives the same restarts the cursor does.
 
