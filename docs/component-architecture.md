@@ -157,6 +157,14 @@ Transforms decoded events into MarkdownV2 messages for Telegram. Uses Telegram's
 - **Bounded fields**: Contract strings clipped at 200 Unicode code points
 - **Explorer links**: Includes transaction links to stellar.expert
 - **Preview mode**: Optional `[PREVIEW MODE]` badge for testing
+- **Bounded list summaries**: `closingSoonMessages()` (`src/notifications/closing-soon.ts`) and
+  `leaderboardMessages()` (`src/notifications/leaderboard.ts`) return one or more pages, each within
+  Telegram's 4096-character limit. Both go through `formatMarkdownListPages()`, which splits whole
+  rows with the shared `splitTelegramMessage()`, so a MarkdownV2 escape or entity is never cut in half.
+  Continuation pages repeat the title with a `(page/total)` counter. `options.maxLength` changes the
+  page budget; `options.maxRows` caps the list with an `…and N more` line instead of paging. The
+  singular `closingSoonMessage()` / `leaderboardMessage()` still return the whole list as one
+  unbounded string.
 
 ### Telegram Integration (`src/bot.ts`)
 
@@ -168,6 +176,7 @@ The bot uses grammy for Telegram integration with a thin command layer and a sin
 - `/events`: Paginated, bounded lookup of retained canonical event summaries
 - `/activity`: Counts and volume totals summarized from the retained event window
 - `/claim <claim_id>`: Read-only timeline from the same in-memory event window
+- `/closing [horizon]`: Open squad markets whose deadline falls within a bounded horizon (default 24h, 1m–7d), from the same window
 - `/health`: Health assessment and operational readiness
 - `/contracts`: Contract IDs and explorer links
 - `/preview`: Preview notification formatting

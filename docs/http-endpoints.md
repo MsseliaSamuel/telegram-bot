@@ -429,7 +429,7 @@ curl -s http://127.0.0.1:8787/atom
   <updated>2026-11-20T12:00:00.000Z</updated>
   <entry>
     <title type="text">mimir-market: claim_created</title>
-    <id>tag:mimir,event:Test%20SDF%20Network%20%3B%20September%202015:CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB:1234-0</id>
+    <id>tag:mimir,event:Test%20SDF%20Network%20%3B%20September%202015:CONTRACT_ID:1234-0</id>
     <updated>2026-11-20T12:00:00.000Z</updated>
     <link rel="alternate" type="text/html" href="https://stellar.expert/explorer/testnet/tx/abc"/>
     <content type="text">Claim #7 created in crypto</content>
@@ -481,6 +481,7 @@ The metrics registry tracks:
 | `mimir_bot_rpc_requests_total` | counter | Successful Soroban RPC `getEvents` calls |
 | `mimir_bot_rpc_errors_total` | counter | Failed Soroban RPC calls |
 | `mimir_bot_events_decoded_total` | counter | Events returned by the RPC and passed to the decoder |
+| `mimir_bot_decode_outcomes_total` | counter | Soroban event decode outcomes labelled by bounded `source` (`market`, `squad`, `other`) and `outcome` (`decoded`, `admin`, `unknown`, `malformed`); `eventName` is never used as a label |
 | `mimir_bot_events_skipped_total` | counter | Events not notified (unknown type, no formatter, or cycle cap) |
 | `mimir_bot_notifications_sent_total` | counter | Telegram messages successfully sent |
 | `mimir_bot_notifications_failed_total` | counter | Telegram sends that threw (cursor still advanced) |

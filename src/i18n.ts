@@ -155,6 +155,8 @@ export const COMMAND_NAMES = [
   "events",
   "activity",
   "claim",
+  "closing",
+  "fees",
   "audit",
   "contracts",
   "filters",
@@ -167,6 +169,7 @@ export const COMMAND_NAMES = [
   "follow",
   "unfollow",
   "follows",
+  "leaderboard",
 ] as const;
 
 /** A registered command name. */
@@ -182,6 +185,8 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<CommandName, string>> = {
   events: "Recent observed contract events",
   activity: "Activity summary for retained events",
   claim: "Recent events for a claim",
+  closing: "Squad markets closing soon",
+  fees: "Operator only: summarize fee events from retained window",
   audit: "Operator only: audit report (redacted, bounded)",
   contracts: "Contract ids and explorer links",
   filters: "Active notification filters and routing",
@@ -194,6 +199,7 @@ export const COMMAND_DESCRIPTIONS: Readonly<Record<CommandName, string>> = {
   follow: "Subscribe this chat to a market or squad ref",
   unfollow: "Remove a follow subscription",
   follows: "List active follow subscriptions for this chat",
+  leaderboard: "Challenger payout leaderboard",
 } as const;
 
 // ── Notification template interfaces ─────────────────────────────────────────
@@ -857,6 +863,8 @@ const ES_COMMAND_DESCRIPTIONS: Readonly<Record<CommandName, string>> = {
   events: "Eventos recientes observados de contratos",
   activity: "Resumen de actividad de los eventos retenidos",
   claim: "Eventos recientes de una reclamación",
+  closing: "Mercados de escuadra que cierran pronto",
+  fees: "Resumen de eventos de comisiones de la ventana retenida",
   audit: "Solo operadores: informe de auditoría (redactado, acotado)",
   contracts: "Ids de contratos y enlaces al explorador",
   filters: "Filtros activos de notificaciones y enrutamiento",
@@ -869,6 +877,7 @@ const ES_COMMAND_DESCRIPTIONS: Readonly<Record<CommandName, string>> = {
   follow: "Suscribir este chat a un ref de mercado o escuadrón",
   unfollow: "Eliminar una suscripción de seguimiento",
   follows: "Listar las suscripciones activas de este chat",
+  leaderboard: "Tabla de clasificación de pagos a impugnadores",
 };
 
 const ES_NOTIFICATION_MD: NotificationMarkdownTemplates = {

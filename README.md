@@ -114,6 +114,13 @@ docker run -d \
   mimir-telegram-bot
 ```
 
+`.dockerignore` keeps local state out of the build context: `data/`, `.env` and
+`.env.*` (except `.env.example`), logs, coverage output, and editor/OS files.
+Configuration is supplied at run time with `--env-file .env` (or compose
+environment variables), and state lives in the mounted `data/` volume. The image
+contains `dist/`, the package files and production dependencies needed at
+run time.
+
 The image runs `node dist/index.js` directly (exec-form `CMD`, node as PID 1),
 the same program `npm start` runs, so `docker stop` triggers the graceful
 drain described in [Graceful shutdown](#graceful-shutdown).
@@ -142,6 +149,7 @@ and populated summaries with `parse_mode: "MarkdownV2"`.
 | `/help` | Same, plus the command list |
 | `/claim <claim_id>` | Show recent events for one non-negative claim ID in ledger order, e.g. `/claim 42`. Available in allowed chats. The bot searches the last 100 observed events in memory. A restart clears this window, so an unseen ID may still exist on-chain. |
 | `/activity` | Summarize retained recent event activity: claim and squad counts, total stake, and total deposit volume. Available in allowed chats. |
+| `/closing [horizon]` | List open squad markets whose deadline falls within the horizon, soonest first, e.g. `/closing 6h`. The horizon is a whole number of minutes, hours or days (`90m`, `6h`, `2d`; a bare number means hours) from `1m` to `7d`, default `24h`; anything else gets the usage message. Shows at most 20 markets. Available in allowed chats. Reads the same in-memory window of the last 100 observed events as `/claim`, so a market created before that window or before a restart is not listed. |
 | `/status` | Chain tip, the RPC's retained-history floor, the chain clock skew (newest chain close time the bot has seen, against its own clock), both watched contract ids, the last ledger an event was seen in per contract, the persisted cursor, poll/send/skip/dedup counters (plus messages dropped by a shutdown drain and cursors automatically rewound to the retained floor), and the last error |
 | `/audit` | Operator only. The operator audit report: recent scan failures, send failures, skipped and cap-dropped events, cursor problems — redacted and bounded (see [Operator audit trail](#operator-audit-trail)) |
 | `/contracts` | The two contract ids this bot watches (`mimir-market`, `mimir-squad`) and a [stellar.expert](https://stellar.expert) link for each. Reads only from config, so it answers the same during a cold start, a run of RPC failures, or between restarts — unlike `/status`, there is nothing here that can be "unhealthy" |
@@ -821,9 +829,11 @@ Notifications only link `https:` URLs, so `STELLAR_EXPLORER_BASE_URL` and
 fail fast at startup. The `mock` profile also accepts loopback `http:` URLs.
 See [docs/notification-links.md](docs/notification-links.md).
 endpoint without embedded credentials (`user:pass@host` is rejected before
-startup, reporting only the affected configuration key), and
-`STELLAR_NETWORK_PASSPHRASE` controls network labeling for explorer links. The
-client sends no signing material and creates no wallet. Explorer path components
+startup, reporting only the affected configuration key). Non-loopback RPC
+endpoints must use `https://`; plain `http://` is accepted only for loopback
+hosts or when `ALLOW_INSECURE_RPC=true` is explicitly set for a trusted private
+network. `STELLAR_NETWORK_PASSPHRASE` controls network labeling for explorer
+links. The client sends no signing material and creates no wallet. Explorer path components
 are URL-encoded; custom `STELLAR_EXPLORER_BASE_URL` values are supported without
 changing cursor or decoder compatibility, but must be `https:` URLs the link
 policy can render (loopback `http:` only in the `mock` profile).
@@ -1265,6 +1275,12 @@ the cursor file if you want an exact resume point.
   poller's send path and `/status` (and other MarkdownV2 replies) share this
   splitter so a long status or a rare oversized event never fails with
   "message is too long".
+- **Closing-soon and leaderboard lists** have page-aware builders,
+  `closingSoonMessages()` and `leaderboardMessages()`. They split on whole rows
+  (never inside a MarkdownV2 escape or entity), repeat the title with
+  `(page/total)` on every page of a multi-page list, and accept
+  `{ maxLength, maxRows }`. `maxRows` keeps the top rows and adds an
+  `…and N more` line. A list that fits is returned unchanged as one page.
 
 ## Health endpoint
 

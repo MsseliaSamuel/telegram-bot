@@ -6,7 +6,64 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+**Bounded unknown-command hint cooldowns**
+
+- The in-memory per-chat cooldown map in `src/commands/unknown.ts` now holds at
+  most `MAX_HINT_MAP_SIZE` (10,000) chats. When a new chat arrives at capacity,
+  expired cooldowns are dropped first, then the oldest one if the map is still
+  full; a chat evicted that way may get another hint before its 30-second
+  cooldown ends. Covered by `tests/unknown-command.test.mjs`.
+
+**Validate event ids and ledgers in scan-diff inputs** (#1313)
+
+- `scan-diff` now rejects duplicate event ids within one input report instead
+  of silently keeping the last event, and rejects missing or non-numeric
+  ledgers instead of sorting them as `0` or `NaN`. Validation applies to both
+  the JSON report path (`diffScans`) and streamed JSONL captures; the CLI
+  reports the error on stderr and exits `2`.
+- `reviveScanReport` validates each scanner event's `eventId` and `ledger`
+  (and the report's `ledgers.oldest`/`ledgers.latest` metadata) before
+  reviving bigint fields. Covered by `tests/scan-diff-cli.test.mjs` and
+  `tests/scan-reviver.test.mjs`.
+
+**Durable state writes across power loss** (#1322)
+
+- The cursor, counters, cursor backup metadata and message-index writers now
+  fsync the temp file before the rename and fsync the directory after it
+  (`writeFileDurable` in `src/utils/durable-write.ts`), so a power loss can no
+  longer leave an empty or truncated state file behind a committed rename.
+  Directory fsync is best-effort on platforms that do not support it (Windows,
+  some network file systems). File formats and temp-file names are unchanged;
+  see `docs/state-files.md`. Covered by `tests/durable-write.test.mjs`.
+
 ### Added
+
+**Bounded closing-soon and leaderboard messages**
+
+- `closingSoonMessages(markets, nowMs, options?)` and `leaderboardMessages(rows, options?)`
+  return Telegram-bounded MarkdownV2 pages (each at most 4096 characters). Pages hold whole
+  rows only, so no MarkdownV2 escape or entity is cut in half; every page of a multi-page
+  list repeats the title with `(page/total)`, and leaderboard ranks keep counting across pages.
+  `options.maxLength` sets the page budget; `options.maxRows` caps the list with an
+  `…and N more` line. A list that fits comes back as one page identical to the existing
+  singular builder. Built on the new `formatMarkdownListPages()` in
+  `src/notifications/format.ts`, which uses `splitTelegramMessage()`. Covered by
+  `tests/list-pages.test.mjs`.
+
+**`/closing [horizon]` command** (#1291)
+
+- Lists open squad markets whose deadline falls within the horizon, soonest
+  first, using the injected clock (`deps.now`). The horizon is `<n>m`, `<n>h`
+  or `<n>d` (a bare number means hours), from `1m` to `7d`, default `24h`;
+  anything else replies with a usage message. At most 20 markets are listed,
+  then a count of the rest.
+- The retained event window (`RecentEventStore`) now also keeps squad
+  `market_created` / `resolved` events, exposed as
+  `poller.recentSquadEvents()` and `CommandDeps.recentSquadEvents`.
+  `closingSoonMessage()` takes an optional `{ horizonLabel }`; without it the
+  output is unchanged. Covered by `tests/closing-command.test.mjs`.
 
 **Scan diff JSON output** (#1315)
 
@@ -199,6 +256,15 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- `closingSoonMessage()` / `leaderboardMessage()` now flatten line breaks inside a market
+  question or challenger address to a space, so an untrusted value cannot split its row or fake
+  extra rows. Output for single-line values is unchanged.
+- `src/notifications/format.ts`: removed duplicated `FormatDigestPagesOptions`, `DigestEntry`
+  and `formatDigestPages` declarations and an orphaned completeness-based `digestHeader` that
+  shadowed the paged one, added the missing `DigestPeriodCompleteness` type import, and defined
+  the `utf16Length` helper `splitTelegramMessage()` called but nothing declared. Without these the
+  module did not compile or load. Completeness labels in `formatDigest` headers are not wired up
+  on this baseline (see `tests/digest-grouping.test.mjs`); that is left for a separate fix.
 - `clip()` in `src/notifications/format.ts` is now `export`ed (was a module-private
   function). No callers outside the module existed before; making it exported enables direct
   testing without duplication.
