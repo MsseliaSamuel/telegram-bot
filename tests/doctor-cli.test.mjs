@@ -569,3 +569,40 @@ test("runDoctor case-collisions check reports each colliding pair in the message
     assert.match(check.message, /beta/);
   });
 });
+
+test("runDoctor reports FAIL when instance lock directory is not writable", async () => {
+  if (process.getuid && process.getuid() === 0) {
+    // Root can bypass directory permission checks; skip this environment-specific case.
+    return;
+  }
+  await withTempDir(async (dir) => {
+    const lockParent = path.join(dir, "readonly");
+    await mkdir(lockParent, { recursive: true });
+    await chmod(lockParent, 0o555);
+
+    const envFile = path.join(dir, ".env");
+    await writeFile(
+      envFile,
+      [
+        `MARKET_CONTRACT_ID=${VALID_MARKET_ID}`,
+        `SQUAD_CONTRACT_ID=${VALID_SQUAD_ID}`,
+        `BOT_TOKEN=${validTestAuth}`,
+        `TELEGRAM_CHAT_ID=-1001234567890`,
+        `INSTANCE_LOCK_FILE=./readonly/poller.lock`,
+      ].join("\n"),
+    );
+
+    const report = await runDoctor({
+      cwd: dir,
+      nodeVersion: "v20.18.0",
+      packageJsonPath: path.resolve("package.json"),
+    });
+
+    assert.equal(report.ok, false);
+    const lockCheck = report.checks.find((c) => c.name === "instance-lock-directory");
+    assert.equal(lockCheck.status, "FAIL");
+    assert.match(lockCheck.message, /Instance lock directory is not writable/);
+    assert.match(lockCheck.message, /INSTANCE_LOCK_FILE/);
+    assert.match(lockCheck.message, /EACCES|EROFS|not writable/i);
+  });
+});

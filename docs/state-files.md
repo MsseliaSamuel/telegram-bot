@@ -87,6 +87,7 @@ Operational reference describing all on-disk state files maintained by the Mimir
 - **Write Pattern**: Exclusive file descriptor open (`open(lockFile, "wx")`).
 - **Deleted**: Frees lock if deleted while stopped. If deleted while running, secondary processes could race.
 - **Corrupt**: Stale lock cleanup checks whether PID is running; if file cannot be parsed or PID is dead/unresponsive, the lock is unlinked and reclaimed.
+- **Unwritable directory**: `EACCES`/`EROFS` during lock creation raises an `InstanceLockError` naming the lock path and suggesting a writable `INSTANCE_LOCK_FILE` (also checked by `npm run doctor` as `instance-lock-directory`).
 
 ### 8. Digest Delivery Journal (`DIGEST_DELIVERY_FILE`)
 - **Writer Module**: [`src/notifications/schedule.ts`](../src/notifications/schedule.ts) (`FileDigestDeliveryStore`)
