@@ -269,6 +269,7 @@ test("acquireInstanceLock reports EACCES/EROFS with path and fix", async () => {
       assert.match(err.message, new RegExp(lockFile.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
       assert.match(err.message, /INSTANCE_LOCK_FILE/);
       assert.match(err.message, /EACCES|EROFS/);
+      assert.ok(err.code === "EACCES" || err.code === "EROFS");
       return true;
     },
   );

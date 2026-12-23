@@ -106,9 +106,13 @@ export interface InstanceLockHandle {
 }
 
 export class InstanceLockError extends Error {
-  constructor(message: string) {
+  /** Set when the lock path is unwritable (EACCES/EROFS) rather than held by another instance. */
+  readonly code?: "EACCES" | "EROFS";
+
+  constructor(message: string, code?: "EACCES" | "EROFS") {
     super(message);
     this.name = "InstanceLockError";
+    if (code) this.code = code;
   }
 }
 
@@ -200,7 +204,7 @@ export async function acquireInstanceLock(
     await mkdir(path.dirname(lockFile), { recursive: true });
   } catch (err) {
     if (isUnwritableLockFsError(err)) {
-      throw new InstanceLockError(unwritableLockMessage(lockFile, err));
+      throw new InstanceLockError(unwritableLockMessage(lockFile, err), err.code as "EACCES" | "EROFS");
     }
     throw err;
   }
@@ -220,7 +224,7 @@ export async function acquireInstanceLock(
       return true;
     } catch (err) {
       if (isUnwritableLockFsError(err)) {
-        throw new InstanceLockError(unwritableLockMessage(lockFile, err));
+        throw new InstanceLockError(unwritableLockMessage(lockFile, err), err.code as "EACCES" | "EROFS");
       }
       const code = (err as NodeJS.ErrnoException).code;
       if (code === "EEXIST") return false;
